@@ -1,0 +1,30 @@
+# ==============================================================================
+# AgroFactura Cloud - Terraform Variables Template (terraform.tfvars.example)
+# ==============================================================================
+# Copy this file to terraform.tfvars (excluded by .gitignore) before running:
+#   cp terraform.tfvars.example terraform.tfvars
+#
+# NEVER commit real project IDs, personal IPs, or secret *.tfvars files to Git.
+# ==============================================================================
+
+gcp_project_id = "agrofactura-cloud-demo-0000"
+gcp_region     = "us-central1"
+gcp_zone       = "us-central1-a"
+environment    = "dev"
+project_prefix = "agrofactura"
+
+# Network & Least Privilege Access
+public_subnet_cidr  = "10.10.1.0/24"
+private_subnet_cidr = "10.10.2.0/24"
+
+# Replace with your own public IP/32 from `curl -s https://ifconfig.me`
+allowed_app_cidrs = ["203.0.113.10/32"]
+
+# Compute & Persistence (Always Free compatible defaults in us-central1)
+machine_type      = "e2-micro"
+boot_disk_size_gb = 15
+data_disk_size_gb = 15
+
+# Application Source
+repository_url    = "https://github.com/gag-04/Agrofactura-Cloud.git"
+repository_branch = "main"

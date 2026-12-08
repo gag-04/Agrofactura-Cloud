@@ -11,6 +11,23 @@ secrets/
 *.key
 credentials.json
 service-account-key.json
+*-key.json
+
+# Terraform & Infrastructure as Code
+**/.terraform/*
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
 
 # Dependencies
 node_modules/
@@ -49,12 +66,6 @@ htmlcov/
 .pytest_cache/
 
 # Documentación privada
-plan_hito2.md
-documentacion_fase2.md
-documentacion_fase3.md
-documentacion_fase4.md
-documentacion_fase5.md
-documentacion_fase6.md
-DESCRIPCION_PR_HITO2.md
+.private/
 
 

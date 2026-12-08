@@ -2,6 +2,7 @@
 
 [![Hito 1](https://img.shields.io/badge/Hito%201-Completado-brightgreen?style=flat-square)](docs/README.md)
 [![Hito 2](https://img.shields.io/badge/Hito%202-Completado-brightgreen?style=flat-square)](docs/hito2.md)
+[![Hito 3](https://img.shields.io/badge/Hito%203-IaC%20Terraform%20GCP-blue?style=flat-square)](docs/hito3.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Architecture: Cloud--Native](https://img.shields.io/badge/Architecture-Cloud--Native%20Microservices-orange?style=flat-square)](docs/README.md#4-arquitectura-de-referencia-y-microservicios)
 [![Docker: Multi--Stage](https://img.shields.io/badge/Docker-Multi--Stage%20Builds-blue?style=flat-square&logo=docker)](compose.yaml)
@@ -100,6 +101,17 @@ La documentación exhaustiva del proyecto se encuentra en la carpeta [`docs/`](d
   - Catálogo de 6 Historias de Usuario (US-01 a US-06) con criterios Gherkin y tareas técnicas.
   - Guías de gestión de ingeniería de software en GitHub.
 
+* 🐳 **[Memoria Técnica de Hito 2 (`docs/hito2.md`)](docs/hito2.md):**
+  - Contenerización multi-stage inmutable bajo principio de mínimo privilegio (`USER appuser`).
+  - Orquestación local reproducible con `compose.yaml`, redes virtuales aisladas y PostgreSQL persistente.
+  - Pipeline CI completo en GitHub Actions con Ruff, Hadolint, Pytest y publicación automática en GHCR.
+
+* 🏗️ **[Memoria Técnica de Hito 3 (`docs/hito3.md`)](docs/hito3.md):**
+  - Infraestructura como Código (IaC) modularizada con Terraform sobre **Google Cloud Platform** (`infra/terraform/`).
+  - Segmentación de VPC (subred pública/privada, Cloud NAT, firewall mínimo privilegio con IAP).
+  - Disco persistente con backups automáticos, Shielded VM y estado remoto con bloqueo en **HCP Terraform**.
+  - Validación estática (`tflint`), auditoría de seguridad (`trivy config`) y protocolo experimental del **Patrón Reconciler** (*drift* y *teardown*).
+
 ---
 
 ## 🛠️ Organización del Repositorio
@@ -109,11 +121,23 @@ La documentación exhaustiva del proyecto se encuentra en la carpeta [`docs/`](d
 ├── .github/
 │   ├── ISSUE_TEMPLATE/
 │   │   └── user_story.md       # Plantilla estandarizada para Historias de Usuario
+│   ├── workflows/
+│   │   └── ci.yml              # Pipeline CI (Ruff, Hadolint, Terraform, Trivy, Pytest, GHCR)
 │   └── PULL_REQUEST_TEMPLATE.md# Plantilla formal para Pull Requests
 ├── docs/
+│   ├── images/hito3/           # Evidencias y capturas del experimento Reconciler Pattern
 │   ├── README.md               # Memoria técnica completa del Hito 1
-│   └── hito1.md                # Índice de acceso al Hito 1
-├── .gitignore                  # Reglas de exclusión para Cloud-Native
+│   ├── hito1.md                # Índice de acceso al Hito 1
+│   ├── hito2.md                # Memoria técnica del Hito 2 (Contenerización & CI)
+│   └── hito3.md                # Memoria técnica del Hito 3 (Terraform IaC & Reconciler)
+├── infra/
+│   └── terraform/              # Código Terraform modularizado (network, persistence, compute)
+├── services/
+│   ├── billing-core/           # Microservicio FastAPI transaccional, motor REAGP y UI Web
+│   └── document-rendering/     # Microservicio stateless HTML5->PDF y adaptadores Cloud
+├── compose.yaml                # Orquestación local de 3 contenedores con redes aisladas
+├── .env.example                # Plantilla segura de variables de entorno
+├── .gitignore                  # Reglas de exclusión Cloud-Native y Terraform
 ├── LICENSE                     # Licencia del proyecto
 └── README.md                   # Presentación del proyecto
 ```

@@ -19,10 +19,15 @@ def dispatch_email_with_pdf(
     # 1. Simulación Mock para desarrollo local y tests CI (por defecto)
     if settings.SMTP_MOCK_MODE:
         logger.info(
-            f"[MOCK EMAIL] Simulado envío con éxito a '{to_email}' con asunto '{subject}' y adjunto '{filename}' ({len(pdf_bytes)} bytes)"
+            "[MOCK EMAIL] Envío simulado a '%s' | Asunto '%s' | Adjunto '%s' (%d bytes)",
+            to_email,
+            subject,
+            filename,
+            len(pdf_bytes),
         )
         print(
-            f"📧 [MOCK EMAIL DISPATCH] Sent to={to_email} | Subject='{subject}' | Attachment={filename} ({len(pdf_bytes)} bytes)"
+            f"[MOCK EMAIL DISPATCH] Sent to={to_email} | "
+            f"Subject='{subject}' | Attachment={filename} ({len(pdf_bytes)} bytes)"
         )
         return "sent"
 
@@ -33,9 +38,10 @@ def dispatch_email_with_pdf(
         msg["From"] = settings.SMTP_USER or "facturacion@agrofactura.es"
         msg["To"] = to_email
         msg.set_content(
-            f"Estimado/a cliente/gestoría,\n\n"
-            f"Adjuntamos la factura emitida en formato PDF ({filename}) conforme al régimen agrario REAGP.\n\n"
-            f"Atentamente,\nAgroFactura Cloud"
+            "Estimado/a cliente/gestoría,\n\n"
+            f"Adjuntamos la factura emitida en formato PDF ({filename}) "
+            "conforme al régimen agrario REAGP.\n\n"
+            "Atentamente,\nAgroFactura Cloud"
         )
         msg.add_attachment(
             pdf_bytes,
