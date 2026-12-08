@@ -29,7 +29,7 @@ if [ -b "$${DEVICE_PATH}" ]; then
   fi
 fi
 
-mkdir -p "$${PGDATA_DIR}" "$${APP_DIR}"
+mkdir -p "$${PGDATA_DIR}"
 
 # 3. Install Docker Engine & Docker Compose plugin if not installed
 if ! command -v docker >/dev/null 2>&1; then
@@ -76,11 +76,11 @@ EOF
   chmod 600 "$${APP_DIR}/.env"
 fi
 
-# 6. Bind PostgreSQL volume to persistent GCP block storage disk
+# 6. Replace PostgreSQL volume with persistent GCP block storage disk
 cat > "$${APP_DIR}/compose.override.yaml" <<EOF
 services:
   db:
-    volumes:
+    volumes: !override
       - $${PGDATA_DIR}:/var/lib/postgresql/data
       - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
 EOF
