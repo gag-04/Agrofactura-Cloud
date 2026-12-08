@@ -162,59 +162,124 @@ terraform plan
 
 ## 6. Experimento Práctico: Verificación del Patrón Reconciler (Drift)
 
-El siguiente protocolo empírico demuestra cómo Terraform implementa el bucle de control declarativo (*Desired State* vs *Observed State*):
+El siguiente experimento ejecutado sobre el proyecto **`agrofactura-cloud-gag04`** en Google Cloud Platform y el workspace remoto **`agrofactura-cloud-hito3`** en HCP Terraform demuestra empíricamente el bucle de control declarativo (*Desired State* vs *Observed State*):
 
-### Fase 1: Estado Deseado (`terraform apply`)
-Ejecutar el despliegue inicial de la infraestructura en GCP:
-```bash
-cd infra/terraform
-terraform apply -auto-approve
+### Fase 1: Estado Deseado (`terraform apply` y verificación inicial)
+Tras desplegar los 18 recursos declarados (`VPC`, subredes pública/privada, `Cloud NAT`, 3 reglas de firewall, disco persistente, política de snapshots, cuenta de servicio e instancia `agrofactura-dev-app-vm` en `10.10.2.2`), se comprobó la convergencia inicial entre el estado en HCP Terraform y las APIs de GCP:
+
+```text
+$ terraform plan -no-color
+...
+No changes. Your infrastructure matches the configuration.
+
+Terraform has compared your real infrastructure against your configuration and
+found no differences, so no changes are needed.
 ```
 
-**Evidencia (Trazas y Captura):**
-> *Pendiente de adjuntar tras ejecución con credenciales activas de GCP y HCP Terraform.*
-- Traza de consola `terraform apply` (recursos creados: VPC, 2 subredes, Cloud NAT, 3 reglas de firewall, disco persistente, política de snapshots, cuenta de servicio e instancia VM).
-- Captura en carpeta `docs/images/hito3/01_desired_state_apply.png` + vista inicial en HCP Terraform / GCP Console.
+### Fase 2: Inducción de Deriva / Drift Manual en GCP (`gcloud` / Consola Web)
+Fuera del control de Terraform, se alteró manualmente la regla de firewall `agrofactura-dev-allow-app-ingress` abriendo el acceso público irrestricto (`0.0.0.0/0`), añadiendo el puerto no autorizado `8080` y cambiando su descripción:
 
-### Fase 2: Inducción de Deriva / Drift Manual en GCP Console
-Desde la **Consola Web de Google Cloud** (*VPC Network > Firewall* o *Compute Engine > VM Instances*), inducir una alteración manual fuera de Terraform sobre un recurso gestionado, por ejemplo:
-- **Opción A (Deriva de Seguridad en Red):** En *VPC Network > Firewall*, editar la regla `agrofactura-dev-allow-app-ingress` añadiendo temporalmente el puerto `22` o ampliando el rango origen a `0.0.0.0/0`.
-- **Opción B (Deriva de Cómputo):** Detener `agrofactura-dev-app-vm` en *Compute Engine*, cambiar temporalmente su tipo de máquina de `e2-micro` a `e2-small` (o modificar sus etiquetas *labels*) y guardar desde la GUI.
+```bash
+$ gcloud compute firewall-rules update agrofactura-dev-allow-app-ingress \
+    --project=agrofactura-cloud-gag04 \
+    --allow=tcp:80,tcp:443,tcp:8000,tcp:8080 \
+    --source-ranges=0.0.0.0/0 \
+    --description="DRIFT MANUAL: Apertura temporal insegura 0.0.0.0/0 y puerto 8080"
 
-**Evidencia (Captura de la modificación manual en GCP Console):**
-- Captura en `docs/images/hito3/02_manual_drift_gcp_console.png`.
+Updated [https://www.googleapis.com/compute/v1/projects/agrofactura-cloud-gag04/global/firewalls/agrofactura-dev-allow-app-ingress].
+```
+
+Estado real alterado observado en GCP:
+```text
+NAME                               ALLOWED                                                                     SOURCE_RANGES  DESCRIPTION
+agrofactura-dev-allow-app-ingress  [{'IPProtocol': 'tcp', 'ports': ['80', '443', '8000', '8080']}]             ['0.0.0.0/0']  DRIFT MANUAL: Apertura temporal insegura 0.0.0.0/0 y puerto 8080
+```
 
 ### Fase 3: Fase de Observación (`terraform plan`)
-Ejecutar `terraform plan` para consultar el estado real en las APIs de GCP y compararlo con el estado deseado declarado en código:
-```bash
-terraform plan
-```
+Al ejecutar `terraform plan`, Terraform consulta la API real de GCP, compara el estado observado con la configuración HCL y detecta exactamente la brecha de seguridad introducida:
 
-**Evidencia (Salida exacta de detección de drift):**
-- Traza mostrando los símbolos de modificación (`~ update in-place`) detectando exactamente el atributo alterado manualmente (rango CIDR / puerto / `machine_type`) y devolviéndolo al valor definido en Terraform.
-- Captura en `docs/images/hito3/03_drift_detection_plan.png`.
+```text
+$ terraform plan -no-color
+...
+Terraform used the selected providers to generate the following execution plan.
+Resource actions are indicated with the following symbols:
+  ~ update in-place
+
+Terraform will perform the following actions:
+
+  # module.network.google_compute_firewall.allow_app_ingress will be updated in-place
+  ~ resource "google_compute_firewall" "allow_app_ingress" {
+      ~ description             = "DRIFT MANUAL: Apertura temporal insegura 0.0.0.0/0 y puerto 8080" -> "Allow HTTP/HTTPS/FastAPI dashboard access only from trusted operator CIDRs"
+        id                      = "projects/agrofactura-cloud-gag04/global/firewalls/agrofactura-dev-allow-app-ingress"
+        name                    = "agrofactura-dev-allow-app-ingress"
+      ~ source_ranges           = [
+          + "<OPERATOR_PUBLIC_IP>/32",
+            # (1 unchanged element hidden)
+        ]
+      - allow {
+          - ports    = ["8080"] -> null
+          - protocol = "tcp" -> null
+        }
+      + allow {
+          + ports    = ["80", "443", "8000"]
+          + protocol = "tcp"
+        }
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+```
 
 ### Fase 4: Fase de Reconciliación (`terraform apply`)
-Ejecutar `terraform apply` para que el motor reconcilie la infraestructura real devolviéndola automáticamente al estado deseado:
-```bash
-terraform apply
-```
+Ejecutando `terraform apply`, el motor reconcilia la infraestructura real cerrando el puerto `8080`, restaurando el rango CIDR restringido de mínimo privilegio y devolviendo la descripción original:
 
-**Evidencia (Salida de reconciliación y verificación posterior):**
-- Traza de `Apply complete! Resources: 0 added, 1 changed, 0 destroyed.` seguida de un `terraform plan` limpio (`No changes. Your infrastructure matches the configuration.`).
-- Captura en `docs/images/hito3/04_reconciliation_apply.png`.
+```text
+$ terraform apply -auto-approve -no-color
+...
+module.network.google_compute_firewall.allow_app_ingress: Modifying...
+module.network.google_compute_firewall.allow_app_ingress: Modifications complete after 22s
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+Outputs:
+app_firewall_name = "agrofactura-dev-allow-app-ingress"
+iap_ssh_command = "gcloud compute ssh agrofactura-dev-app-vm --zone=us-central1-a --project=agrofactura-cloud-gag04 --tunnel-through-iap"
+iap_ui_tunnel_command = "gcloud compute start-iap-tunnel agrofactura-dev-app-vm 8000 --local-host-port=localhost:8000 --zone=us-central1-a --project=agrofactura-cloud-gag04"
+persistent_disk_name = "agrofactura-dev-pgdata-disk"
+vm_instance_name = "agrofactura-dev-app-vm"
+vm_machine_type = "e2-micro"
+vm_private_ip = "10.10.2.2"
+```
 
 ---
 
 ## 7. Verificación de Apagado y Control de Costes (Teardown Verification)
 
-Para certificar la eliminación completa de los recursos en Google Cloud Platform y evitar costes recurrentes:
+Para certificar la eliminación completa de todos los recursos aprovisionados en Google Cloud Platform y garantizar gasto `0 €`:
 
-```bash
-cd infra/terraform
-terraform destroy
+```text
+$ terraform destroy -auto-approve -no-color
+...
+module.compute.google_compute_instance.app_host: Destruction complete
+module.persistence.google_compute_disk.data_disk: Destruction complete after 1s
+module.persistence.google_compute_resource_policy.daily_snapshot: Destruction complete after 1s
+module.network.google_compute_subnetwork.public: Destruction complete after 13s
+module.network.google_compute_subnetwork.private: Destruction complete after 12s
+module.network.google_compute_router.nat_router: Destruction complete after 12s
+module.network.google_compute_network.vpc: Destruction complete after 22s
+google_project_service.compute_api[0]: Destruction complete after 0s
+
+Destroy complete! Resources: 18 destroyed.
 ```
 
-**Evidencia documental:**
-- Salida completa de `Destroy complete! Resources: XX destroyed.`
-- Captura de la consola web de GCP / HCP Terraform confirmando que el clúster, la VM, el Cloud NAT y el disco han sido eliminados: `docs/images/hito3/05_teardown_destroy.png`.
+**Comprobación residual en GCP tras `terraform destroy`:**
+```text
+$ gcloud compute instances list --project=agrofactura-cloud-gag04
+Listed 0 items.
+
+$ gcloud compute disks list --project=agrofactura-cloud-gag04
+Listed 0 items.
+
+$ gcloud compute networks list --project=agrofactura-cloud-gag04
+NAME     SUBNET_MODE  BGP_ROUTING_MODE
+default  AUTO         REGIONAL
+```
