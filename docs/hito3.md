@@ -176,6 +176,11 @@ Terraform has compared your real infrastructure against your configuration and
 found no differences, so no changes are needed.
 ```
 
+**Evidencia en HCP Terraform (Estado Inicial `serial: 1` y Historial de Estados):**
+
+![Estado Inicial en HCP Terraform](./images/hito3/02_hcp_initial_apply_state.png)
+![Historial de Versiones de Estado en HCP Terraform](./images/hito3/01_hcp_states_history.png)
+
 ### Fase 2: Inducción de Deriva / Drift Manual en GCP (`gcloud` / Consola Web)
 Fuera del control de Terraform, se alteró manualmente la regla de firewall `agrofactura-dev-allow-app-ingress` abriendo el acceso público irrestricto (`0.0.0.0/0`), añadiendo el puerto no autorizado `8080` y cambiando su descripción:
 
@@ -250,6 +255,10 @@ vm_machine_type = "e2-micro"
 vm_private_ip = "10.10.2.2"
 ```
 
+**Evidencia en HCP Terraform (Estado Reconciliado `serial: 2`):**
+
+![Estado Reconciliado en HCP Terraform](./images/hito3/03_hcp_reconciliation_state.png)
+
 ---
 
 ## 7. Verificación de Apagado y Control de Costes (Teardown Verification)
@@ -283,3 +292,9 @@ $ gcloud compute networks list --project=agrofactura-cloud-gag04
 NAME     SUBNET_MODE  BGP_ROUTING_MODE
 default  AUTO         REGIONAL
 ```
+
+**Evidencia en HCP Terraform (`serial: 3` vacío) y Consola Web de Google Cloud (0 VMs y firewall limpio):**
+
+![Estado Destroy en HCP Terraform](./images/hito3/04_hcp_destroy_state.png)
+![Consola GCP Compute Engine sin VMs activas](./images/hito3/05_teardown_gcp_vms.png)
+![Consola GCP Firewall limpio tras teardown](./images/hito3/06_teardown_gcp_firewall.png)
