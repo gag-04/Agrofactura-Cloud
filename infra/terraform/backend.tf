@@ -11,9 +11,8 @@
 
 terraform {
   cloud {
-    # Set via TF_CLOUD_ORGANIZATION environment variable or update below
-    organization = "agrofactura-cloud"
-
+    # Organization is supplied dynamically via TF_CLOUD_ORGANIZATION env var
+    # (or uncomment and set organization = "<tu-organizacion-hcp>" explicitly).
     workspaces {
       name = "agrofactura-cloud-hito3"
     }
