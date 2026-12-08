@@ -85,15 +85,15 @@ resource "google_compute_router_nat" "cloud_nat" {
 # Least-Privilege Firewall Rules (Security Groups Equivalent)
 # ------------------------------------------------------------------------------
 resource "google_compute_firewall" "allow_iap_ssh" {
-  name        = "${var.name_prefix}-allow-iap-ssh"
+  name        = "${var.name_prefix}-allow-iap-tunnel"
   network     = google_compute_network.vpc.id
   direction   = "INGRESS"
   priority    = 1000
-  description = "Allow SSH exclusively via GCP Identity-Aware Proxy (35.235.240.0/20)"
+  description = "Allow SSH (22) and secure UI tunnel (8000) exclusively via GCP Identity-Aware Proxy (35.235.240.0/20)"
 
   allow {
     protocol = "tcp"
-    ports    = ["22"]
+    ports    = ["22", "8000"]
   }
 
   source_ranges = ["35.235.240.0/20"]
@@ -129,41 +129,14 @@ resource "google_compute_firewall" "allow_internal_vpc" {
   network     = google_compute_network.vpc.id
   direction   = "INGRESS"
   priority    = 1200
-  description = "Allow internal traffic exclusively between public and private VPC subnets"
+  description = "Allow internal service/DB traffic (5432, 8000, 8001) exclusively between VPC subnets"
 
   allow {
     protocol = "tcp"
-    ports    = ["0-65535"]
-  }
-
-  allow {
-    protocol = "udp"
-    ports    = ["0-65535"]
-  }
-
-  allow {
-    protocol = "icmp"
+    ports    = ["5432", "8000", "8001"]
   }
 
   source_ranges = [var.public_subnet_cidr, var.private_subnet_cidr]
-
-  log_config {
-    metadata = "INCLUDE_ALL_METADATA"
-  }
-}
-
-resource "google_compute_firewall" "deny_all_ingress_fallback" {
-  name        = "${var.name_prefix}-deny-all-ingress"
-  network     = google_compute_network.vpc.id
-  direction   = "INGRESS"
-  priority    = 65534
-  description = "Explicit default-deny fallback rule with audit logging"
-
-  deny {
-    protocol = "all"
-  }
-
-  source_ranges = ["0.0.0.0/0"]
 
   log_config {
     metadata = "INCLUDE_ALL_METADATA"
